@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>우돌이 배달</title>
+<meta name="description" content="작은 우편 밴을 몰고 안개 낀 숲길을 달려, 80초 안에 불 켜진 오두막까지 편지를 전하는 미니 게임. 설치 없이 바로 할 수 있어요.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="우돌이 배달">
+<meta property="og:description" content="작은 우편 밴을 몰고 안개 낀 숲길을 달려, 80초 안에 불 켜진 오두막까지 편지를 전해 주세요.">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#1b2419">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="우돌이 배달">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
+<script>
+// 본 프로그램이 아예 시작되지 못해도 안내가 보이게 한다
+window.showProblem = function (title, text, button) {
+  var c = document.getElementById('cover'); if (!c) { addEventListener('DOMContentLoaded', function () { window.showProblem(title, text, button); }); return; }
+  c.hidden = false; c.style.opacity = 1; c.classList.add('bad'); document.getElementById('c-title').textContent = title; document.getElementById('c-text').textContent = text;
+  var b = document.getElementById('c-btn'); b.hidden = button === false; b.onclick = function () { location.reload(); };
+};
+window.loadFail = function () {
+  if (location.protocol === 'file:') showProblem('파일로는 열 수 없어요', '이 게임은 웹 주소로 열어야 해요. 폴더에서 python3 -m http.server 를 실행한 뒤 http://localhost:8000 으로 접속해 주세요.', false);
+  else showProblem('게임을 불러오지 못했어요', '인터넷 연결을 확인하고 다시 시도해 주세요. 계속 안 되면 브라우저를 최신 버전으로 올려 주세요.');
+};
+if (!HTMLScriptElement.supports || !HTMLScriptElement.supports('importmap')) showProblem('브라우저가 오래됐어요', '최신 Chrome, Edge, Safari, Firefox 에서 열어 주세요.', false);
+</script>
+<script type="module" src="js/main.js" onerror="loadFail()"></script>
+</head>
+<body>
+<canvas id="view" aria-label="숲길을 달리는 우편 밴"></canvas>
+
+<div id="play" hidden>
+  <div class="card stat" id="timebox"><small>남은 시간</small><b><span id="time">1:20</span><em id="tenth">.0</em></b></div>
+  <div id="track" aria-hidden="true"><div id="bar"><div id="fill"></div><div id="puddles"></div>
+    <svg id="mini" viewBox="0 0 24 18"><rect x=".6" y=".6" width="22.8" height="13.8" rx="4.5" fill="#f6edd9" stroke="#4d3324" stroke-width="1.2"/><path d="M1.2 8h21.6v2.500a3.3 3.3 0 0 1-3.3 3.300h-15a3.3 3.3 0 0 1-3.3-3.300z" fill="#b83326"/><circle cx="6" cy="14.6" r="3" fill="#291f1a"/><circle cx="18" cy="14.6" r="3" fill="#291f1a"/></svg>
+    <svg id="home" viewBox="0 0 24 22"><rect x="4" y="9" width="16" height="12.5" rx="1" fill="#80522f"/><path d="M12 .5 24 11.500H0z" fill="#b83326"/><rect x="9.5" y="13.5" width="5" height="8" rx="1" fill="#ffcc61"/></svg></div></div>
+  <div class="card stat" id="hitbox"><small>부딪힘</small><b><span id="hits">0</span><i>회</i></b></div>
+  <div class="card" id="speed"><b id="kmh">0</b><i>km/h</i><div id="gauge"></div></div>
+  <p id="tips"><span>방향키 · WASD 운전</span><span>Space 브레이크</span><span>P 잠시 멈춤</span><span>R 다시 시작</span></p>
+</div>
+
+<button id="btn-pause" class="round" tabindex="-1" aria-label="잠시 멈춤" hidden><svg viewBox="0 0 24 24"><path d="M7 5h3.500v14H7zM13.5 5H17v14h-3.500z"/></svg></button>
+
+<div id="pads" hidden>
+  <div class="pad" id="pad-l"><div data-act="left" role="button" aria-label="왼쪽"><svg viewBox="0 0 24 24"><path d="M15.5 5v14L6 12z"/></svg></div><div data-act="right" role="button" aria-label="오른쪽"><svg viewBox="0 0 24 24"><path d="M8.5 5v14l9.5-7z"/></svg></div></div>
+  <div class="pad" id="pad-r"><div data-act="down" role="button" aria-label="브레이크, 후진"><span>브레이크<br>후진</span></div><div data-act="up" role="button" aria-label="가속"><span>가속</span></div></div>
+</div>
+
+<div id="count" aria-hidden="true" hidden>3</div>
+<div id="shade" hidden></div>
+
+<main id="title" hidden>
+  <div class="head">
+    <p class="kicker">작은 우편 밴의 아침 배달</p>
+    <h1>우돌이 배달</h1>
+    <p class="lead">안개 낀 숲길을 달려 불 켜진 오두막까지<br><span id="limit">80</span>초 안에 편지를 전해 주세요.</p>
+    <div class="howto keys">
+      <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 <kbd class="gap2">↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 운전</p>
+      <p><kbd>Space</kbd> 브레이크<kbd class="gap">P</kbd> 멈춤<kbd class="gap">R</kbd> 다시</p>
+    </div>
+    <p class="howto taps">왼손으로 방향, 오른손으로 가속과 브레이크</p>
+  </div>
+  <div class="acts">
+    <div class="quality" role="group" aria-label="화질"><span>화질</span><button data-q="0"><kbd>1</kbd>가볍게</button><button data-q="1"><kbd>2</kbd>보통</button><button data-q="2"><kbd>3</kbd>곱게</button><button data-q="-1"><kbd>0</kbd>자동</button></div>
+    <div class="go"><button id="btn-start" class="main"><span class="keys">Enter를 눌러 출발</span><span class="taps">눌러서 출발</span></button><button id="btn-full" class="ghost" hidden>전체 화면</button><span id="t-best"></span></div>
+    <p class="rotate">가로로 돌리면 더 넓게 볼 수 있어요</p>
+  </div>
+</main>
+
+<section id="pause" class="card dialog" role="dialog" aria-label="잠시 멈춤" hidden>
+  <h2>잠시 멈춤</h2><hr>
+  <div class="row"><button id="p-go"><kbd>P</kbd>계속</button><button id="p-re"><kbd>R</kbd>다시 시작</button><button id="p-home"><kbd>Esc</kbd>처음으로</button></div>
+  <div class="quality" role="group" aria-label="화질"><span>화질</span><button data-q="0">가볍게</button><button data-q="1">보통</button><button data-q="2">곱게</button><button data-q="-1">자동</button></div>
+</section>
+
+<section id="result" class="card dialog" role="dialog" aria-label="배달 결과" hidden>
+  <div class="mail"></div>
+  <h2 id="r-title"></h2><p id="r-sub"></p>
+  <div id="stars" role="img"><i id="star0"></i><i id="star1"></i><i id="star2"></i></div>
+  <div class="cells"><div><small id="r-name"></small><b id="r-val"></b></div><div><small>부딪힌 횟수</small><b id="r-hits"></b></div></div>
+  <p id="r-best"></p>
+  <div class="row"><button id="r-re"><kbd>R</kbd>다시 배달하기</button><button id="r-home"><kbd>Esc</kbd>처음으로</button></div>
+</section>
+
+<p id="toast" role="status"></p>
+<div id="cover" role="status"><h1 id="c-title">우돌이 배달</h1><p id="c-text">숲을 준비하는 중…</p><div id="c-bar"><i></i></div><button id="c-btn" class="main" hidden>다시 시도</button></div>
+<noscript><div class="nojs">이 게임은 자바스크립트가 켜져 있어야 해요. 브라우저 설정에서 켠 뒤 다시 열어 주세요.</div></noscript>
+</body>
+</html>
